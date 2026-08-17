@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rhythm Unlocked (p5.js)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Audiowide&family=Rubik:wght@400;500;700;900&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js" crossorigin="anonymous"></script>
+<style>
+  :root{
+    --bg:#050510;
+    --bg2:#0b0a20;
+    --panel:rgba(15,12,35,.62);
+    --line:#2b2560;
+    --text:#eef0ff;
+    --muted:#8b8fc9;
+    --lane0:#ff2e9a; /* esquerda */
+    --lane1:#2eebc9; /* cima */
+    --lane2:#ffd23c; /* direita */
+    --gold:#ffd76a;
+    --danger:#ff3b5c;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    position:relative;
+    background:
+      repeating-conic-gradient(from 0deg at 50% 12%, rgba(255,255,255,.035) 0deg 3deg, transparent 3deg 14deg),
+      repeating-linear-gradient(90deg, rgba(46,235,201,.05) 0 1px, transparent 1px 44px),
+      repeating-linear-gradient(0deg, rgba(255,46,154,.04) 0 1px, transparent 1px 44px),
+      radial-gradient(ellipse at 50% 0%, #1c1650 0%, transparent 62%),
+      var(--bg);
+    color:var(--text);
+    font-family:'Rubik',sans-serif;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+    overflow-x:hidden;
+  }
+  body::before{
+    content:'';
+    position:fixed;inset:0;
+    background:repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0px, rgba(0,0,0,.22) 1px, transparent 1px, transparent 3px);
+    pointer-events:none;
+    mix-blend-mode:overlay;
+    z-index:1;
+  }
+  #app{width:100%;max-width:640px;position:relative;z-index:2;}
+  h1{
+    font-family:'Audiowide',sans-serif;
+    font-weight:400;
+    font-size:clamp(28px,6.5vw,44px);
+    text-align:center;
+    text-transform:uppercase;
+    margin:0 0 6px;
+    letter-spacing:2px;
+    background:linear-gradient(90deg,var(--lane0),var(--lane1) 55%,var(--lane2));
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+    text-shadow:
+      0 0 8px rgba(255,255,255,.55),
+      0 0 18px rgba(255,46,154,.65),
+      0 0 36px rgba(46,235,201,.45),
+      0 0 60px rgba(255,210,60,.3);
+  }
+  .jp-flavor{
+    text-align:center;
+    font-family:'Audiowide',sans-serif;
+    font-size:11px;
+    letter-spacing:5px;
+    color:var(--lane1);
+    text-shadow:0 0 10px rgba(46,235,201,.8), 0 0 22px rgba(46,235,201,.4);
+    margin-bottom:10px;
+    opacity:.85;
+  }
+  .tag{
+    text-align:center;
+    margin-bottom:28px;
+  }
+  .tag span{
+    display:inline-block;
+    font-family:'Audiowide',sans-serif;
+    color:var(--text);
+    background:rgba(255,255,255,.04);
+    font-size:11px;
+    letter-spacing:2.5px;
+    text-transform:uppercase;
+    padding:8px 16px;
+    border-radius:999px;
+    border:1px solid rgba(46,235,201,.5);
+    box-shadow:0 0 16px rgba(46,235,201,.35), inset 0 0 10px rgba(46,235,201,.12);
+  }
+  .panel{
+    background:
+      linear-gradient(180deg,rgba(255,255,255,.03),transparent 40%),
+      var(--panel);
+    backdrop-filter:blur(14px);
+    -webkit-backdrop-filter:blur(14px);
+    border:1px solid rgba(255,255,255,.14);
+    border-radius:16px;
+    padding:24px;
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.18),
+      0 0 0 1px rgba(46,235,201,.18),
+      0 0 40px rgba(46,235,201,.22),
+      0 0 80px rgba(255,46,154,.10);
+  }
+  .field{margin-bottom:18px;}
+  label{
+    display:block;
+    font-size:11px;
+    letter-spacing:2px;
+    text-transform:uppercase;
+    color:var(--muted);
+    margin-bottom:8px;
+    font-weight:700;
+  }
+  .drop{
+    border:2px dashed rgba(46,235,201,.45);
+    border-radius:12px;
+    padding:22px;
+    text-align:center;
+    cursor:pointer;
+    transition:.15s;
+    font-size:14px;
+    color:var(--muted);
+    background:
+      repeating-linear-gradient(90deg, rgba(255,255,255,.025) 0 1px, transparent 1px 20px),
+      repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 1px, transparent 1px 20px),
+      rgba(255,255,255,.015);
+  }
+  .drop:hover, .drop.drag{border-color:var(--lane1);border-style:solid;color:var(--text);box-shadow:0 0 22px rgba(46,235,201,.35);}
+  .drop.has-file{border-color:var(--lane1);border-style:solid;color:var(--text);box-shadow:0 0 22px rgba(46,235,201,.35);}
+  input[type=file]{display:none;}
+  input[type=number]{
+    width:100%;
+    background:rgba(5,4,16,.6);
+    border:1px solid rgba(255,255,255,.18);
+    color:var(--text);
+    padding:11px 12px;
+    border-radius:8px;
+    font-size:14px;
+    font-family:'Rubik',sans-serif;
+    font-weight:700;
+  }
+  input:focus{outline:2px solid var(--lane1);outline-offset:1px;}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+  .opt{
+    border:1px solid rgba(255,255,255,.16);
+    border-radius:10px;
+    padding:12px 8px;
+    text-align:center;
+    cursor:pointer;
+    font-family:'Audiowide',sans-serif;
+    font-size:11px;
+    letter-spacing:1px;
+    text-transform:uppercase;
+    color:var(--muted);
+    background:rgba(255,255,255,.02);
+    transition:.15s;
+  }
+  .opt:hover{border-color:var(--lane1);box-shadow:0 0 14px rgba(46,235,201,.35);color:var(--text);}
+  .opt.sel{
+    border-color:var(--lane1);color:var(--lane1);
+    background:rgba(46,235,201,.12);
+    box-shadow:0 0 20px rgba(46,235,201,.5), inset 0 0 14px rgba(46,235,201,.22);
+  }
+  .hidden{display:none !important;}
+  button.cta{
+    width:100%;
+    background:linear-gradient(90deg,var(--lane0),var(--lane2));
+    border:1px solid rgba(255,255,255,.55);
+    color:#0a0a14;
+    font-family:'Audiowide',sans-serif;
+    font-weight:400;
+    font-size:15px;
+    letter-spacing:2px;
+    text-transform:uppercase;
+    padding:16px;
+    border-radius:10px;
+    cursor:pointer;
+    margin-top:10px;
+    box-shadow:0 0 25px rgba(255,46,154,.55), 0 0 55px rgba(255,210,60,.3);
+    transition:.15s;
+  }
+  button.cta:disabled{opacity:.4;cursor:not-allowed;box-shadow:none;}
+  button.cta:not(:disabled):hover{box-shadow:0 0 35px rgba(255,46,154,.75), 0 0 70px rgba(255,210,60,.45);transform:translateY(-1px);}
+  #status{text-align:center;color:var(--muted);font-size:13px;margin-top:12px;min-height:18px;}
+  #errorBanner{
+    display:none;
+    position:fixed;left:0;right:0;bottom:0;
+    background:#280a14;color:#ffb4c4;
+    border-top:2px solid var(--danger);
+    padding:12px 16px;
+    font-size:13px;
+    font-family:monospace;
+    z-index:9999;
+    max-height:35vh;
+    overflow:auto;
+  }
+
+  #bpmFallback{
+    margin-top:16px;
+    border:1px solid rgba(255,59,92,.6);
+    background:rgba(255,59,92,.08);
+    border-radius:12px;
+    padding:16px;
+    box-shadow:0 0 24px rgba(255,59,92,.22);
+  }
+  #bpmFallback p{margin:0 0 12px;font-size:13px;color:var(--text);line-height:1.5;}
+  #bpmFallback .row{display:flex;gap:10px;}
+  #bpmFallback input{flex:1;}
+  #bpmFallback button{
+    background:var(--danger);border:1px solid rgba(255,255,255,.5);color:#fff;font-family:'Audiowide',sans-serif;
+    font-weight:400;font-size:11px;letter-spacing:1px;text-transform:uppercase;padding:0 18px;border-radius:8px;cursor:pointer;white-space:nowrap;
+    box-shadow:0 0 18px rgba(255,59,92,.5);
+  }
+
+  /* GAME */
+  #game-screen{display:none;flex-direction:column;align-items:center;}
+  #hud{
+    display:flex;justify-content:space-between;width:420px;max-width:100%;
+    font-family:'Audiowide',sans-serif;font-size:10px;margin-bottom:10px;color:var(--muted);
+    letter-spacing:1px;
+  }
+  #hud > div{
+    background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.14);border-radius:8px;
+    padding:6px 12px;
+  }
+  #hud > div:nth-child(1){box-shadow:0 0 14px rgba(255,215,106,.25);}
+  #hud > div:nth-child(2){box-shadow:0 0 14px rgba(46,235,201,.25);}
+  #hud > div:nth-child(3){box-shadow:0 0 14px rgba(255,210,60,.25);}
+  #hud b{color:var(--text);font-size:16px;}
+  #wrap{position:relative;}
+  #wrap::after{
+    content:'';
+    position:absolute;inset:0;
+    background:repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0px, rgba(0,0,0,.16) 1px, transparent 1px, transparent 3px);
+    border-radius:12px;
+    pointer-events:none;
+    mix-blend-mode:overlay;
+  }
+  #canvasHolder canvas{
+    background:#08081a;border-radius:12px;border:1px solid rgba(46,235,201,.5);display:block;touch-action:none;
+    box-shadow:0 0 30px rgba(46,235,201,.28), 0 0 60px rgba(255,46,154,.1);
+  }
+  #keyhints{
+    display:flex;width:420px;max-width:100%;margin-top:10px;gap:8px;
+  }
+  .kc{
+    flex:1;text-align:center;padding:10px 0;border-radius:10px;
+    font-family:'Audiowide',sans-serif;font-weight:400;font-size:20px;
+    border:2px solid var(--line);background:rgba(255,255,255,.02);
+    transition:.08s;
+  }
+  .kc.active{transform:scale(.92);box-shadow:0 0 24px currentColor;background:rgba(255,255,255,.08);}
+  #countdown{
+    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font-family:'Audiowide',sans-serif;font-size:76px;font-weight:400;color:var(--gold);
+    text-shadow:0 0 16px rgba(255,215,106,.9), 0 0 40px rgba(255,215,106,.6), 0 0 70px rgba(255,46,154,.4);
+    background:rgba(5,4,16,.8);border-radius:12px;
+    pointer-events:none;
+  }
+  #exitBtn{
+    margin-top:14px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.18);color:var(--muted);
+    padding:9px 18px;border-radius:8px;cursor:pointer;font-size:11px;font-family:'Audiowide',sans-serif;
+    letter-spacing:1px;text-transform:uppercase;
+  }
+  #exitBtn:hover{color:var(--text);border-color:var(--lane1);box-shadow:0 0 14px rgba(46,235,201,.35);}
+
+  /* RESULTS */
+  #result-screen{display:none;text-align:center;}
+  #result-screen h2{
+    font-family:'Audiowide',sans-serif;font-weight:400;font-size:22px;margin-bottom:6px;color:var(--gold);
+    letter-spacing:2px;text-shadow:0 0 12px rgba(255,215,106,.8), 0 0 30px rgba(255,215,106,.4);
+  }
+  .rank{font-family:'Audiowide',sans-serif;font-weight:400;font-size:62px;margin:10px 0;
+    background:linear-gradient(90deg,var(--lane0),var(--lane1) 55%,var(--lane2));-webkit-background-clip:text;background-clip:text;color:transparent;
+    text-shadow:0 0 10px rgba(255,255,255,.5), 0 0 30px rgba(255,46,154,.5), 0 0 55px rgba(46,235,201,.35);}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:20px 0;}
+  .stat{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:14px;}
+  .stat:nth-child(1){box-shadow:0 0 16px rgba(255,215,106,.2);}
+  .stat:nth-child(2){box-shadow:0 0 16px rgba(46,235,201,.2);}
+  .stat:nth-child(3){box-shadow:0 0 16px rgba(255,46,154,.2);}
+  .stat:nth-child(4){box-shadow:0 0 16px rgba(255,59,92,.2);}
+  .stat .n{font-family:'Audiowide',sans-serif;font-size:22px;font-weight:400;}
+  .stat .l{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1.5px;margin-top:2px;font-weight:700;}
+</style>
+</head>
+<body>
+<div id="errorBanner"></div>
+<audio id="audioPlayer"></audio>
+<div id="app">
+  <h1>RHYTHM UNLOCKED</h1>
+  <div class="jp-flavor">リズム ゲーム</div>
+  <div class="tag"><span>3 teclas · sua música · fase gerada pela batida</span></div>
+
+  <div id="setup-screen" class="panel">
+    <div class="field">
+      <label>Sua música (.mp3, .wav, .ogg...)</label>
+      <div class="drop" id="dropZone">
+        <div id="dropText">Clique ou arraste um arquivo de áudio aqui</div>
+        <input type="file" id="fileInput" accept="audio/*">
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Dificuldade</label>
+      <div class="grid3">
+        <div class="opt" data-diff="easy">Fácil</div>
+        <div class="opt sel" data-diff="normal">Normal</div>
+        <div class="opt" data-diff="hard">Difícil</div>
+      </div>
+    </div>
+
+    <button class="cta" id="startBtn" disabled>ESCOLHA UMA MÚSICA</button>
+    <div id="status"></div>
+
+    <div id="bpmFallback" class="hidden">
+      <p>Não conseguimos detectar batidas suficientes nessa música pela análise automática. Informe o BPM dela para gerarmos a fase a partir de uma grade fixa.</p>
+      <div class="row">
+        <input type="number" id="manualBpm" value="120" min="40" max="240" placeholder="BPM">
+        <button id="bpmRetryBtn">GERAR COM ESSE BPM</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="game-screen">
+    <div id="hud">
+      <div>PONTOS<br><b id="scoreVal">0</b></div>
+      <div>COMBO<br><b id="comboVal">0</b></div>
+      <div>PRECISÃO<br><b id="accVal">100%</b></div>
+    </div>
+    <div id="wrap">
+      <div id="canvasHolder"></div>
+      <div id="countdown" class="hidden">3</div>
+    </div>
+    <div id="keyhints">
+      <div class="kc" id="kc0" style="border-color:var(--lane0);color:var(--lane0)">&#8592;</div>
+      <div class="kc" id="kc1" style="border-color:var(--lane1);color:var(--lane1)">&#8593;</div>
+      <div class="kc" id="kc2" style="border-color:var(--lane2);color:var(--lane2)">&#8594;</div>
+    </div>
+    <button id="exitBtn">Sair</button>
+  </div>
+
+  <div id="result-screen" class="panel">
+    <h2>FASE CONCLUÍDA</h2>
+    <div class="rank" id="rankLetter">S</div>
+    <div class="stats">
+      <div class="stat"><div class="n" id="rScore">0</div><div class="l">Pontuação</div></div>
+      <div class="stat"><div class="n" id="rAcc">0%</div><div class="l">Precisão</div></div>
+      <div class="stat"><div class="n" id="rCombo">0</div><div class="l">Maior combo</div></div>
+      <div class="stat"><div class="n" id="rMiss">0</div><div class="l">Erros</div></div>
+    </div>
+    <button class="cta" id="retryBtn">JOGAR DE NOVO</button>
+    <button id="backBtn" style="margin-top:10px;background:transparent;border:1px solid var(--line);color:var(--muted);padding:12px 18px;border-radius:9px;cursor:pointer;width:100%;">Escolher outra música</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // Mostra qualquer erro JS numa faixa fixa na tela (funciona em qualquer tela do app)
+  window.addEventListener('error', function(e){
+    const banner = document.getElementById('errorBanner');
+    if(banner){
+      banner.style.display = 'block';
+      banner.textContent = 'Erro no código: ' + e.message + ' (linha ' + e.lineno + ')';
+    }
+    const el = document.getElementById('status');
+    if(el) el.textContent = 'Erro no código: ' + e.message + ' (linha ' + e.lineno + ')';
+  });
+
+  // =====================================================================
+  // ANÁLISE DE ÁUDIO — só detecção de batida (onset). Fallback: BPM manual.
+  // =====================================================================
+  let fileArrayBuffer = null;
+  let audioObjectURL = null;
+  let difficulty = 'normal';
+  let chart = []; // {time, lane, judged, hit}
+  let duration = 0;
+  let travelTime = 1.5;
+  const LANE_KEYS = ['arrowleft','arrowup','arrowright'];
+  const LANE_COLORS = ['#ff2e9a','#2eebc9','#ffc93c'];
+  const LANE_ANGLES = [Math.PI, -Math.PI/2, 0]; // esquerda, cima, direita
+  const MIN_NOTES_OK = 8; // abaixo disso, consideramos a detecção "falha"
+
+  // cache da análise para reaproveitar no fallback de BPM sem redecodificar
+  let cache = null; // { lowEnv, midEnv, highEnv, fullEnv, frameTime }
+
+  const dropZone = document.getElementById('dropZone');
+  const dropText = document.getElementById('dropText');
+  const fileInput = document.getElementById('fileInput');
+  const startBtn = document.getElementById('startBtn');
+  const statusEl = document.getElementById('status');
+  const bpmFallback = document.getElementById('bpmFallback');
+  const manualBpm = document.getElementById('manualBpm');
+  const bpmRetryBtn = document.getElementById('bpmRetryBtn');
+
+  document.querySelectorAll('[data-diff]').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      document.querySelectorAll('[data-diff]').forEach(o=>o.classList.remove('sel'));
+      el.classList.add('sel');
+      difficulty = el.dataset.diff;
+    });
+  });
+
+  dropZone.addEventListener('click', ()=>fileInput.click());
+  dropZone.addEventListener('dragover', e=>{e.preventDefault();dropZone.classList.add('drag');});
+  dropZone.addEventListener('dragleave', ()=>dropZone.classList.remove('drag'));
+  dropZone.addEventListener('drop', e=>{
+    e.preventDefault();dropZone.classList.remove('drag');
+    if(e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+  });
+  fileInput.addEventListener('change', e=>{
+    if(e.target.files.length) handleFile(e.target.files[0]);
+  });
+
+  function handleFile(file){
+    if(!file.type.startsWith('audio/') && !/\.(mp3|wav|ogg|m4a|flac)$/i.test(file.name)){
+      statusEl.textContent = 'Escolha um arquivo de áudio válido.';
+      return;
+    }
+    dropZone.classList.add('has-file');
+    dropText.textContent = '🎵 ' + file.name;
+    if(audioObjectURL) URL.revokeObjectURL(audioObjectURL);
+    audioObjectURL = URL.createObjectURL(file);
+    cache = null;
+    bpmFallback.classList.add('hidden');
+    file.arrayBuffer().then(buf=>{
+      fileArrayBuffer = buf;
+      startBtn.disabled = false;
+      startBtn.textContent = 'GERAR FASE E JOGAR';
+      statusEl.textContent = '';
+    });
+  }
+
+  async function decodeAudio(arrayBuffer){
+    const tempCtx = new (window.AudioContext||window.webkitAudioContext)();
+    const audioBuffer = await tempCtx.decodeAudioData(arrayBuffer.slice(0));
+    tempCtx.close();
+    return audioBuffer;
+  }
+
+  function mixDown(buffer){
+    const ch0 = buffer.getChannelData(0);
+    if(buffer.numberOfChannels>1){
+      const ch1 = buffer.getChannelData(1);
+      const out = new Float32Array(ch0.length);
+      for(let i=0;i<ch0.length;i++) out[i] = (ch0[i]+ch1[i])/2;
+      return out;
+    }
+    return ch0.slice();
+  }
+
+  async function renderBand(audioBuffer, type){
+    const offline = new OfflineAudioContext(1, audioBuffer.length, audioBuffer.sampleRate);
+    const src = offline.createBufferSource();
+    src.buffer = audioBuffer;
+    let node = offline.createBiquadFilter();
+    if(type==='low'){ node.type='lowpass'; node.frequency.value=250; }
+    else if(type==='mid'){ node.type='bandpass'; node.frequency.value=1200; node.Q.value=0.6; }
+    else { node.type='highpass'; node.frequency.value=3200; }
+    src.connect(node);
+    node.connect(offline.destination);
+    src.start(0);
+    const rendered = await offline.startRendering();
+    return rendered.getChannelData(0);
+  }
+
+  const HOP = 512, FRAME = 1024;
+
+  function computeEnvelope(samples, hop, frame){
+    const numFrames = Math.max(0, Math.floor((samples.length-frame)/hop));
+    const env = new Float32Array(numFrames);
+    for(let i=0;i<numFrames;i++){
+      let sum=0;
+      const start = i*hop;
+      for(let j=0;j<frame;j++){ const v = samples[start+j]; sum += v*v; }
+      env[i] = Math.sqrt(sum/frame);
+    }
+    return env;
+  }
+
+  function computeFlux(env){
+    const flux = new Float32Array(env.length);
+    for(let i=1;i<env.length;i++) flux[i] = Math.max(0, env[i]-env[i-1]);
+    return flux;
+  }
+
+  function pickPeaks(flux, frameTime, minSpacingSec, sensitivity){
+    const times = [];
+    const windowFrames = Math.max(4, Math.round(0.5/frameTime));
+    let lastT = -Infinity;
+    for(let i=1;i<flux.length-1;i++){
+      const s = Math.max(0,i-windowFrames), e = Math.min(flux.length,i+windowFrames);
+      let mean=0; for(let k=s;k<e;k++) mean+=flux[k]; mean/=(e-s);
+      const threshold = mean*sensitivity + 0.0006;
+      if(flux[i]>threshold && flux[i]>=flux[i-1] && flux[i]>=flux[i+1]){
+        const t = i*frameTime;
+        if(t-lastT >= minSpacingSec){ times.push(t); lastT = t; }
+      }
+    }
+    return times;
+  }
+
+  function diffParams(diff){
+    if(diff==='easy') return {sensitivity:2.3, minSpacing:0.30, subdivision:1, silence:0.02};
+    if(diff==='hard') return {sensitivity:1.15, minSpacing:0.11, subdivision:2, silence:0.012};
+    return {sensitivity:1.6, minSpacing:0.18, subdivision:1, silence:0.015};
+  }
+
+  function assignLane(idx, low, mid, high, prevLane){
+    const l = (low[idx]||0)+1e-4, m=(mid[idx]||0)+1e-4, h=(high[idx]||0)+1e-4;
+    const w = [l,m,h];
+    if(prevLane!=null) w[prevLane]*=0.45;
+    const total = w[0]+w[1]+w[2];
+    let r = Math.random()*total;
+    for(let lane=0; lane<3; lane++){ if(r<w[lane]) return lane; r-=w[lane]; }
+    return 2;
+  }
+
+  function buildChartFromNoteTimes(noteTimes, diff){
+    const { lowEnv, midEnv, highEnv, frameTime } = cache;
+    let prevLane = null;
+    chart = noteTimes.map(t=>{
+      const idx = Math.round(t/frameTime);
+      const lane = assignLane(idx, lowEnv, midEnv, highEnv, prevLane);
+      prevLane = lane;
+      return { time: t, lane, judged:false, hit:false };
+    }).sort((a,b)=>a.time-b.time);
+    travelTime = diff==='hard' ? 1.15 : diff==='easy' ? 1.75 : 1.45;
+  }
+
+  // análise principal: decodifica, filtra bandas e roda a detecção de batida
+  async function analyzeAndBuildChart(arrayBuffer, diff){
+    statusEl.textContent = 'Decodificando áudio...';
+    const audioBuffer = await decodeAudio(arrayBuffer);
+    duration = audioBuffer.duration;
+    const sr = audioBuffer.sampleRate;
+    const frameTime = HOP/sr;
+
+    statusEl.textContent = 'Analisando frequências...';
+    const [lowS, midS, highS] = await Promise.all([
+      renderBand(audioBuffer,'low'),
+      renderBand(audioBuffer,'mid'),
+      renderBand(audioBuffer,'high')
+    ]);
+    const fullS = mixDown(audioBuffer);
+
+    const lowEnv = computeEnvelope(lowS, HOP, FRAME);
+    const midEnv = computeEnvelope(midS, HOP, FRAME);
+    const highEnv = computeEnvelope(highS, HOP, FRAME);
+    const fullEnv = computeEnvelope(fullS, HOP, FRAME);
+
+    cache = { lowEnv, midEnv, highEnv, fullEnv, frameTime };
+
+    statusEl.textContent = 'Detectando as batidas...';
+    const params = diffParams(diff);
+    const flux = computeFlux(fullEnv);
+    const noteTimes = pickPeaks(flux, frameTime, params.minSpacing, params.sensitivity)
+      .filter(t=>{ const idx=Math.round(t/frameTime); return (fullEnv[idx]||0) > params.silence; });
+
+    buildChartFromNoteTimes(noteTimes, diff);
+  }
+
+  // fallback: usa o BPM informado pelo usuário + análise já em cache
+  function buildChartFromBPM(bpm, diff){
+    const { fullEnv, frameTime } = cache;
+    const params = diffParams(diff);
+    const flux = computeFlux(fullEnv);
+    const anchorPeaks = pickPeaks(flux, frameTime, 0.2, 2.0);
+    const anchor = anchorPeaks.length ? anchorPeaks[0] : 0;
+    const step = (60/bpm) / params.subdivision;
+    let t = anchor;
+    while(t > 0) t -= step;
+    const noteTimes = [];
+    while(t < duration){
+      if(t>=0){
+        const idx = Math.round(t/frameTime);
+        if((fullEnv[idx]||0) > params.silence) noteTimes.push(t);
+      }
+      t += step;
+    }
+    buildChartFromNoteTimes(noteTimes, diff);
+  }
+
+  // =====================================================================
+  // JOGO — p5.js (instance mode): render, input e reprodução
+  // =====================================================================
+  const setupScreen = document.getElementById('setup-screen');
+  const gameScreen = document.getElementById('game-screen');
+  const resultScreen = document.getElementById('result-screen');
+  const countdownEl = document.getElementById('countdown');
+  const scoreVal = document.getElementById('scoreVal');
+  const comboVal = document.getElementById('comboVal');
+  const accVal = document.getElementById('accVal');
+
+  const CANVAS_W = 420, CANVAS_H = 560;
+  const LANE_W = CANVAS_W/3;
+  const JUDGE_Y = CANVAS_H - 70;
+  const HIT_WINDOW = 0.16;
+  const PERFECT_W = 0.05, GOOD_W = 0.10;
+
+  let score=0, combo=0, maxCombo=0, hits={perfect:0,good:0,ok:0,miss:0};
+  let popups = [];
+  let ended = true;
+
+  function updateHud(){
+    scoreVal.textContent = Math.round(score);
+    comboVal.textContent = combo;
+    const total = hits.perfect+hits.good+hits.ok+hits.miss;
+    const acc = total? ((hits.perfect*100+hits.good*70+hits.ok*40)/(total*100))*100 : 100;
+    accVal.textContent = acc.toFixed(1)+'%';
+  }
+
+  function flashKey(lane){
+    const el = document.getElementById('kc'+lane);
+    el.classList.add('active');
+    setTimeout(()=>el.classList.remove('active'),90);
+  }
+
+  function addPopup(text, lane){
+    popups.push({text, lane, t:0});
+  }
+
+  const audioEl = document.getElementById('audioPlayer');
+
+  const sketch = (p) => {
+    p.setup = function(){
+      const cnv = p.createCanvas(CANVAS_W, CANVAS_H);
+      const holder = document.getElementById('canvasHolder');
+      if(holder) cnv.parent(holder); else cnv.parent('canvasHolder');
+      p.noLoop();
+      const loadingEl = document.getElementById('p5_loading');
+      if(loadingEl) loadingEl.remove();
+      try{
+        p.textAlign(p.CENTER, p.CENTER);
+        p.textFont('Bungee');
+        p.frameRate(60);
+      }catch(err){
+        console.warn('Ajuste de fonte/frameRate falhou, seguindo com o padrão:', err);
+      }
+    };
+
+    p.draw = function(){
+      if(ended){ return; }
+      const now = audioEl.currentTime;
+
+      p.background(12,10,24);
+
+      for(let i=0;i<3;i++){
+        p.noStroke();
+        p.fill(255,255,255, i%2===0 ? 4 : 0);
+        p.rect(i*LANE_W,0,LANE_W,CANVAS_H);
+      }
+      p.stroke(255,255,255,15);
+      p.line(LANE_W,0,LANE_W,CANVAS_H);
+      p.line(LANE_W*2,0,LANE_W*2,CANVAS_H);
+
+      p.drawingContext.shadowBlur = 0;
+      p.drawingContext.shadowColor = '#ffd76a';
+      p.drawingContext.shadowBlur = 24;
+      p.stroke(255,215,106,235);
+      p.strokeWeight(3);
+      p.line(0,JUDGE_Y,CANVAS_W,JUDGE_Y);
+      p.drawingContext.shadowBlur = 0;
+      p.strokeWeight(1);
+
+      let missedThisFrame = false;
+      for(const n of chart){
+        const dt = n.time-now;
+        if(!n.judged){
+          if(dt < -HIT_WINDOW){
+            n.judged = true;
+            hits.miss++; combo=0; missedThisFrame = true;
+            addPopup('FALHOU', n.lane);
+          } else if(dt <= travelTime+0.3){
+            const y = JUDGE_Y - (dt/travelTime)*JUDGE_Y;
+            if(y > -30 && y < CANVAS_H+30) drawNote(p, n.lane, y);
+          }
+        }
+      }
+      if(missedThisFrame) updateHud();
+
+      p.textSize(16);
+      p.noStroke();
+      for(let i=popups.length-1;i>=0;i--){
+        const pop = popups[i];
+        pop.t += 1/60;
+        const alpha = Math.max(0, 1-pop.t/0.6) * 255;
+        const x = pop.lane*LANE_W + LANE_W/2;
+        const y = JUDGE_Y - 40 - pop.t*40;
+        p.drawingContext.shadowColor = pop.text==='FALHOU' ? '#ff3b5c' : '#ffd76a';
+        p.drawingContext.shadowBlur = 18;
+        if(pop.text==='FALHOU') p.fill(255,85,102,alpha);
+        else p.fill(255,215,106,alpha);
+        p.text(pop.text, x, y);
+      }
+      p.drawingContext.shadowBlur = 0;
+      popups = popups.filter(pop=>pop.t<0.6);
+
+      p.noFill();
+      for(let i=0;i<3;i++){
+        const c = p.color(LANE_COLORS[i]);
+        p.drawingContext.shadowColor = LANE_COLORS[i];
+        p.drawingContext.shadowBlur = 16;
+        c.setAlpha(230);
+        p.stroke(c);
+        p.strokeWeight(2.5);
+        p.rect(i*LANE_W+8, JUDGE_Y-16, LANE_W-16, 32, 6);
+      }
+      p.drawingContext.shadowBlur = 0;
+      p.strokeWeight(1);
+
+      if(now >= duration + travelTime + 0.5){
+        finishGame();
+      }
+    };
+
+    function drawNote(p, lane, y){
+      const x = lane*LANE_W + LANE_W/2;
+      const w = 34, h = 36;
+      p.push();
+      p.translate(x, y);
+      p.rotate(LANE_ANGLES[lane]);
+      p.drawingContext.shadowColor = LANE_COLORS[lane];
+      p.drawingContext.shadowBlur = 22;
+      p.noStroke();
+      p.fill(LANE_COLORS[lane]);
+      // seta apontando para a direita; a rotação acima vira ela para a direção certa
+      p.triangle(-w/2, -h/2, -w/2, h/2, w/2, 0);
+      p.drawingContext.shadowBlur = 0;
+      p.stroke(255,255,255,210);
+      p.strokeWeight(1.5);
+      p.noFill();
+      p.triangle(-w/2, -h/2, -w/2, h/2, w/2, 0);
+      p.noStroke();
+      p.fill(255,255,255,110);
+      p.triangle(-w/2, -h/4, -w/2, h/4, w/6, 0);
+      p.pop();
+    }
+
+    p.keyPressed = function(){
+      if(gameScreen.style.display !== 'flex' || ended) return;
+      const key = (p.key||'').toLowerCase();
+      const lane = LANE_KEYS.indexOf(key);
+      if(lane===-1) return;
+      flashKey(lane);
+      tryHit(lane, audioEl.currentTime);
+      return false; // evita a página rolar com as setas durante o jogo
+    };
+  };
+
+  const p5Instance = new p5(sketch);
+  setTimeout(()=>{
+    const loadingEl = document.getElementById('p5_loading');
+    if(loadingEl) loadingEl.remove();
+  }, 300);
+
+  function tryHit(lane, now){
+    let best=null, bestDt=Infinity;
+    for(const n of chart){
+      if(n.judged || n.lane!==lane) continue;
+      const dt = Math.abs(n.time-now);
+      if(dt<=HIT_WINDOW && dt<bestDt){ best=n; bestDt=dt; }
+    }
+    if(!best) return;
+    best.judged = true; best.hit = true;
+    let label, pts;
+    if(bestDt<=PERFECT_W){ label='PERFEITO'; pts=300; hits.perfect++; }
+    else if(bestDt<=GOOD_W){ label='BOM'; pts=100; hits.good++; }
+    else { label='OK'; pts=50; hits.ok++; }
+    combo++; maxCombo=Math.max(maxCombo,combo);
+    score += pts * (1+Math.min(combo,50)/100);
+    addPopup(label, lane);
+    updateHud();
+  }
+
+  function resetGameState(){
+    score=0; combo=0; maxCombo=0; hits={perfect:0,good:0,ok:0,miss:0};
+    popups=[]; ended=false;
+    chart.forEach(n=>{n.judged=false;n.hit=false;});
+    updateHud();
+  }
+
+  function startGame(){
+    resetGameState();
+    setupScreen.style.display='none';
+    resultScreen.style.display='none';
+    gameScreen.style.display='flex';
+
+    audioEl.pause();
+    audioEl.src = audioObjectURL;
+    audioEl.currentTime = 0;
+    runCountdown();
+  }
+
+  function runCountdown(){
+    countdownEl.classList.remove('hidden');
+    let n=3;
+    countdownEl.textContent = n;
+    const iv = setInterval(()=>{
+      n--;
+      if(n>0){ countdownEl.textContent=n; }
+      else{
+        clearInterval(iv);
+        countdownEl.classList.add('hidden');
+        audioEl.play();
+        ended = false;
+        p5Instance.loop();
+      }
+    },700);
+  }
+
+  function finishGame(){
+    if(ended) return;
+    ended = true;
+    p5Instance.noLoop();
+    audioEl.pause();
+    gameScreen.style.display='none';
+    resultScreen.style.display='block';
+    const total = hits.perfect+hits.good+hits.ok+hits.miss;
+    const acc = total? ((hits.perfect*100+hits.good*70+hits.ok*40)/(total*100))*100 : 100;
+    document.getElementById('rScore').textContent = Math.round(score);
+    document.getElementById('rAcc').textContent = acc.toFixed(1)+'%';
+    document.getElementById('rCombo').textContent = maxCombo;
+    document.getElementById('rMiss').textContent = hits.miss;
+    let rank = 'D';
+    if(acc>=97) rank='S';
+    else if(acc>=92) rank='A';
+    else if(acc>=80) rank='B';
+    else if(acc>=60) rank='C';
+    document.getElementById('rankLetter').textContent = rank;
+  }
+
+  startBtn.addEventListener('click', async ()=>{
+    startBtn.disabled = true;
+    startBtn.textContent = 'ANALISANDO...';
+    bpmFallback.classList.add('hidden');
+    try{
+      await analyzeAndBuildChart(fileArrayBuffer, difficulty);
+    }catch(err){
+      statusEl.textContent = 'Não foi possível analisar este áudio.';
+      startBtn.disabled = false;
+      startBtn.textContent = 'GERAR FASE E JOGAR';
+      return;
+    }
+    startBtn.disabled = false;
+    startBtn.textContent = 'GERAR FASE E JOGAR';
+
+    if(chart.length >= MIN_NOTES_OK){
+      statusEl.textContent = '';
+      startGame();
+    } else {
+      statusEl.textContent = '';
+      bpmFallback.classList.remove('hidden');
+    }
+  });
+
+  bpmRetryBtn.addEventListener('click', ()=>{
+    if(!cache){ statusEl.textContent='Carregue uma música primeiro.'; return; }
+    const bpm = parseFloat(manualBpm.value);
+    if(!bpm || bpm<40 || bpm>240){
+      manualBpm.style.borderColor = 'var(--danger)';
+      return;
+    }
+    buildChartFromBPM(bpm, difficulty);
+    if(chart.length>0){
+      bpmFallback.classList.add('hidden');
+      startGame();
+    } else {
+      statusEl.textContent = 'Ainda não foi possível gerar notas suficientes.';
+    }
+  });
+
+  document.getElementById('exitBtn').addEventListener('click', ()=>{
+    ended = true;
+    p5Instance.noLoop();
+    audioEl.pause();
+    gameScreen.style.display='none';
+    setupScreen.style.display='block';
+  });
+  document.getElementById('retryBtn').addEventListener('click', ()=>{
+    resultScreen.style.display='none';
+    startGame();
+  });
+  document.getElementById('backBtn').addEventListener('click', ()=>{
+    resultScreen.style.display='none';
+    setupScreen.style.display='block';
+  });
+})();
+</script>
+</body>
+</html>
